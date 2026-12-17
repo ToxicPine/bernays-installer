@@ -1,5 +1,5 @@
 {
-  description = "Nix Installer Generator";
+  description = "Bernays CLI installer";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -13,8 +13,9 @@
       perSystem = { pkgs, ... }: {
         
         packages.default = pkgs.stdenvNoCC.mkDerivation {
-          name = "install-nix-script";
+          name = "bernays-installer";
           src = ./.;
+          dontPatchShebangs = true;
 
           nativeBuildInputs = [ pkgs.shellcheck ];
 
@@ -23,25 +24,17 @@
             shellcheck templater.sh
 
             echo "Creating Installer..."
-            awk '
-              BEGIN {
-                while ((getline < "templater.sh") > 0) {
-                  templater = templater $0 "\n"
-                }
-                close("templater.sh")
-              }
-              /<<.*__OUTREACH_CONTROL_SCRIPT__/ {
-                print
-                printf "%s", templater
-                print "__OUTREACH_CONTROL_SCRIPT__"
-                getline
-                next
-              }
-              { print }
-            ' ./nix-installer.sh > installer.sh
-            
+            sed '/<<.*__BERNAYS_SCRIPT__/r templater.sh' nix-installer.sh > installer.sh
+
             echo "Verifying Installer Script Syntax..."
             shellcheck installer.sh
+          '';
+
+          doCheck = true;
+          checkPhase = ''
+            HOME="$TMPDIR/home" PATH="$TMPDIR/home/.local/bin:$PATH" sh installer.sh
+            test -x "$TMPDIR/home/.local/bin/bernays"
+            cmp templater.sh "$TMPDIR/home/.local/bin/bernays"
           '';
 
           installPhase = ''
