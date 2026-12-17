@@ -20,14 +20,9 @@
           nativeBuildInputs = [ pkgs.shellcheck ];
 
           buildPhase = ''
-            echo "Verifying Templater Script Syntax..."
-            shellcheck templater.sh
-
-            echo "Creating Installer..."
             sed '/<<.*__BERNAYS_SCRIPT__/r templater.sh' nix-installer.sh > installer.sh
-
-            echo "Verifying Installer Script Syntax..."
-            shellcheck installer.sh
+            shellcheck --norc --enable=all --severity=style --extended-analysis=true -ax \
+              nix-installer.sh templater.sh installer.sh
           '';
 
           doCheck = true;
